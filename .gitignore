@@ -1,0 +1,18 @@
+# Generated dependencies and Firebase deploy state
+node_modules/
+.firebase/
+firebase-debug*.log
+firestore-debug*.log
+ui-debug*.log
+# Local configuration and secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*serviceAccount*.json
+*service-account*.json
+# Editor / OS files
+.DS_Store
+Thumbs.db
+.vscode/

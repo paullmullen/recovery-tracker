@@ -1,0 +1,15 @@
+rules_version = '2';
+service cloud.firestore {
+ match /databases/{database}/documents {
+  function approved() {
+   return request.auth != null
+    && request.auth.token.email_verified == true
+    && request.auth.token.email in ['mullenpaull@gmail.com','nancymullenemail@gmail.com']
+    && request.auth.token.firebase.sign_in_provider == 'google.com';
+  }
+  match /plans/shared {
+   allow read, create, update: if approved();
+   allow delete: if false;
+  }
+ }
+}

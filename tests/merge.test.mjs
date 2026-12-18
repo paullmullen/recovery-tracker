@@ -1,0 +1,14 @@
+import assert from 'node:assert/strict';
+import {mergeWrite} from '../public/merge.mjs';
+const base={name:'Test',items:[{id:'a',name:'A'},{id:'b',name:'B'}],logs:[]};
+const a={id:'1',itemId:'a',type:'medication'},b={id:'2',itemId:'b',type:'activity'};
+const proposed={...base,logs:[b]},current={...base,logs:[a],wakeStart:'07:00'};
+assert.deepEqual(mergeWrite(base,proposed,current),{...current,logs:[a,b]});
+assert.deepEqual(mergeWrite(base,proposed,{...current,logs:[a,b]}).logs,[a,b]);
+assert.throws(()=>mergeWrite(base,proposed,{...current,logs:[{...b,id:'3'}]}),{code:'recovery/conflict'});
+assert.throws(()=>mergeWrite(base,proposed,{...current,items:[base.items[0],{...base.items[1],archived:true}]}),{code:'recovery/conflict'});
+assert.throws(()=>mergeWrite(base,{...proposed,name:'Edited'},current),{code:'recovery/conflict'});
+assert.deepEqual(mergeWrite(base,proposed,base),proposed);
+const prior={...base,logs:[a]};
+assert.throws(()=>mergeWrite(prior,{...prior,logs:[{...a,itemId:'b'}]},{...prior,logs:[a,b]}),{code:'recovery/conflict'});
+console.log('Independent concurrent append, duplicate prevention and conflicting edit tests passed');
