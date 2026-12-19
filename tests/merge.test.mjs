@@ -5,7 +5,12 @@ const a={id:'1',itemId:'a',type:'medication'},b={id:'2',itemId:'b',type:'activit
 const proposed={...base,logs:[b]},current={...base,logs:[a],wakeStart:'07:00'};
 assert.deepEqual(mergeWrite(base,proposed,current),{...current,logs:[a,b]});
 assert.deepEqual(mergeWrite(base,proposed,{...current,logs:[a,b]}).logs,[a,b]);
-assert.throws(()=>mergeWrite(base,proposed,{...current,logs:[{...b,id:'3'}]}),{code:'recovery/conflict'});
+assert.deepEqual(mergeWrite(base,proposed,{...current,logs:[{...b,id:'3'}]}).logs,[{...b,id:'3'},b]);
+assert.throws(()=>mergeWrite(base,{...base,logs:[a]},{...base,logs:[{...a,id:'3'}]}),{code:'recovery/conflict'});
+assert.deepEqual(mergeWrite(base,{...base,name:'Edited'},{...base,logs:[a]}),{...base,name:'Edited',logs:[a]});
+assert.throws(()=>mergeWrite(base,{...base,name:'Edited'},{...base,name:'Other edit',logs:[a]}),{code:'recovery/conflict'});
+const water={id:'w1',type:'water',volumeOz:6},otherWater={...water,id:'w2'};
+assert.deepEqual(mergeWrite(base,{...base,logs:[water]},{...base,logs:[otherWater]}).logs,[otherWater,water]);
 assert.throws(()=>mergeWrite(base,proposed,{...current,items:[base.items[0],{...base.items[1],archived:true}]}),{code:'recovery/conflict'});
 assert.throws(()=>mergeWrite(base,{...proposed,name:'Edited'},current),{code:'recovery/conflict'});
 assert.deepEqual(mergeWrite(base,proposed,base),proposed);
