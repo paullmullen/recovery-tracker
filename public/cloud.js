@@ -1,7 +1,7 @@
 import {firebaseConfig} from './firebase-config.js';
 const bar=document.getElementById('account');
 const allowed=['mullenpaull@gmail.com','nancymullenemail@gmail.com'];
-import {canonical,mergeWrite} from './merge.mjs?v=20261218-sync4';
+import {canonical,mergeWrite} from './merge.mjs?v=20261218-sync5';
 try{
  const [{initializeApp},{getAuth,GoogleAuthProvider,signInWithPopup,signOut,onAuthStateChanged},{getFirestore,doc,getDocFromServer,runTransaction,onSnapshot}]=await Promise.all([
   import('https://www.gstatic.com/firebasejs/11.1.0/firebase-app.js'),
