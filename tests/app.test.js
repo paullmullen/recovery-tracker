@@ -128,6 +128,21 @@ vm.runInContext(fs.readFileSync('public/app.js','utf8'),ctx);
  assert.match(vm.runInContext('activityLog(history)',ctx),/data-log-expand="new" aria-expanded="true"/);
  handlers.click({target:{closest:()=>({dataset:{logExpand:'new'}})}});
  assert.match(vm.runInContext('activityLog(history)',ctx),/data-log-expand="new" aria-expanded="false"/);
+ // Completed daily targets are grouped below due/upcoming cards, not lost.
+ const fixture={name:'Groups',items:[
+  {id:'done',name:'Done walk',type:'activity',frequency:'daily',dailyCount:1},
+  {id:'due',name:'Due medication',type:'medication',frequency:'interval',intervalMinutes:60,mode:'required',firstAt:new Date(Date.now()-3600000).toISOString()},
+  {id:'prn',name:'PRN medicine',type:'medication',frequency:'asNeeded',mode:'permitted'}
+ ],logs:[{id:'done-log',itemId:'done',at:new Date().toISOString()}]};
+ await ctx.window.connectRecoveryCloud({load:async()=>fixture,watch:()=>{}});
+ assert.ok(app.innerHTML.indexOf('Due now')<app.innerHTML.indexOf('Upcoming / as needed'));
+ assert.ok(app.innerHTML.indexOf('Upcoming / as needed')<app.innerHTML.indexOf('Completed today (1)'));
+ assert.match(app.innerHTML,/id="completedCards" hidden/);
+ assert.match(app.innerHTML,/✓ Done walk/);
+ handlers.click({target:{closest:()=>({id:'toggleCompleted',dataset:{}})}});
+ assert.match(dom['#dashboard'].innerHTML,/id="toggleCompleted"[^>]*aria-expanded="true"/);
+ assert.doesNotMatch(dom['#dashboard'].innerHTML,/id="completedCards" hidden/);
+ assert.match(dom['#dashboard'].innerHTML,/data-log="done"/);
  console.log('Compact cards, daily log groups and expandable log entry tests passed');
 })().catch(e=>{console.error(e);process.exitCode=1});
 
