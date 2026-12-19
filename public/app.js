@@ -1,6 +1,7 @@
 'use strict';
 const app=document.querySelector('#app');
 const expandedCards=new Set(),logDayState=new Map(),expandedLogEntries=new Set();
+let completedOpen=false;
 let data=null, editor=false, editing=null, cloud=null, syncStatus='Not connected', busy=false, recordingItem=null, correctingLog=null;
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const uid=()=>crypto.randomUUID?.()||Date.now().toString(36)+Math.random().toString(36).slice(2);
@@ -28,11 +29,15 @@ function waterCard(){
 }
 function dashboard(){
  const now=Date.now(), items=data.items.filter(i=>!i.archived);
- return '<div class="grid">'+waterCard()+items.map(i=>{
+ const groups={due:[],upcoming:[],complete:[]};
+ for(const i of items){
  const s=RecoveryTiming.status(i,data.logs,now,data),expanded=expandedCards.has(i.id);
+ const group=i.frequency==='daily'&&s.state==='complete'?'complete':s.state==='due'?'due':'upcoming';
  const interval=i.frequency==='daily'?i.dailyCount+' times/day':i.frequency==='asNeeded'||i.mode==='permitted'?(i.intervalMinutes?'As needed · '+RecoveryTiming.remaining(i.intervalMinutes*60000)+' minimum':'As needed'):(i.intervalMinutes?'Every '+RecoveryTiming.remaining(i.intervalMinutes*60000):'Hourly');
- return '<article class="card protocol-card '+(i.type==='medication'?'medication-card ':'activity-card ')+(expanded?'expanded ':'')+(s.state==='due'?'late':'')+'"><button type="button" class="card-summary" data-expand="'+esc(i.id)+'" aria-expanded="'+expanded+'" aria-controls="detail-'+esc(i.id)+'"><span class="summary-text"><strong>'+esc(i.name)+'</strong><small>'+esc(interval)+'</small><span class="summary-timing '+(s.state==='due'?'amber':'green')+'">'+esc(statusText(i,s,now))+'</span></span><span class="summary-chevron" aria-hidden="true">'+(expanded?'−':'+')+'</span></button><div class="card-details" id="detail-'+esc(i.id)+'"><span class="tag">'+esc(i.type)+' · '+esc(i.frequency==='daily'?'Daily target':i.frequency==='asNeeded'||i.mode==='permitted'?'As needed':'Hourly')+'</span><h3>'+esc(i.name)+'</h3><span class="muted">'+esc(i.dose||'')+'</span><small>'+esc(i.notes||'')+'</small><div class="time '+(s.state==='due'?'amber':'green')+'">'+esc(statusText(i,s,now))+'</div>'+(i.frequency==='daily'&&s.target?'<progress max="'+s.target+'" value="'+Math.min(s.count,s.target)+'"></progress>':'')+(i.frequency!=='daily'?'<small>Recorded today: '+(s.count||0)+(s.last?' · Last occurrence '+RecoveryTiming.remaining(now-Date.parse(s.last.at))+' ago':'')+'</small>':'')+'<small>'+ (s.next!==null?esc((i.frequency==='daily'?'Suggested reminder: ':i.mode==='required'?'Due: ':'Interval ends: ')+fmt(s.next)):'')+'</small><small>Last recorded: '+(s.last?esc(fmt(s.last.at)):'None')+'</small><button class="secondary" data-log="'+esc(i.id)+'">Record '+esc(i.name)+'</button></div></article>';
- }).join('')+'</div>';
+ groups[group].push('<article class="card protocol-card '+(i.type==='medication'?'medication-card ':'activity-card ')+(expanded?'expanded ':'')+(s.state==='due'?'late':group==='complete'?' completed-card':'')+'"><button type="button" class="card-summary" data-expand="'+esc(i.id)+'" aria-expanded="'+expanded+'" aria-controls="detail-'+esc(i.id)+'"><span class="summary-text"><strong>'+(group==='complete'?'✓ ':'')+esc(i.name)+'</strong><small>'+esc(interval)+'</small><span class="summary-timing '+(s.state==='due'?'amber':'green')+'">'+esc(statusText(i,s,now))+'</span></span><span class="summary-chevron" aria-hidden="true">'+(expanded?'−':'+')+'</span></button><div class="card-details" id="detail-'+esc(i.id)+'"><span class="tag">'+esc(i.type)+' · '+esc(i.frequency==='daily'?'Daily target':i.frequency==='asNeeded'||i.mode==='permitted'?'As needed':'Hourly')+'</span><h3>'+esc(i.name)+'</h3><span class="muted">'+esc(i.dose||'')+'</span><small>'+esc(i.notes||'')+'</small><div class="time '+(s.state==='due'?'amber':'green')+'">'+esc(statusText(i,s,now))+'</div>'+(i.frequency==='daily'&&s.target?'<progress max="'+s.target+'" value="'+Math.min(s.count,s.target)+'"></progress>':'')+(i.frequency!=='daily'?'<small>Recorded today: '+(s.count||0)+(s.last?' · Last occurrence '+RecoveryTiming.remaining(now-Date.parse(s.last.at))+' ago':'')+'</small>':'')+'<small>'+ (s.next!==null?esc((i.frequency==='daily'?'Suggested reminder: ':i.mode==='required'?'Due: ':'Interval ends: ')+fmt(s.next)):'')+'</small><small>Last recorded: '+(s.last?esc(fmt(s.last.at)):'None')+'</small><button class="secondary" data-log="'+esc(i.id)+'">Record '+esc(i.name)+'</button></div></article>');
+ }
+ const section=(title,cards)=>cards.length?'<section class="dashboard-group"><h3>'+title+'</h3><div class="grid">'+cards.join('')+'</div></section>':'';
+ return '<div class="dashboard-groups"><div class="grid">'+waterCard()+'</div>'+section('Due now',groups.due)+section('Upcoming / as needed',groups.upcoming)+(groups.complete.length?'<section class="dashboard-group completed-group"><button type="button" id="toggleCompleted" class="completed-toggle" aria-expanded="'+completedOpen+'" aria-controls="completedCards"><span>✓ Completed today ('+groups.complete.length+')</span><span aria-hidden="true">'+(completedOpen?'−':'+')+'</span></button><div class="grid" id="completedCards" '+(completedOpen?'':'hidden')+'>'+groups.complete.join('')+'</div></section>':'')+'</div>';
 }
 function editorHTML(){
  const i=data.items.find(i=>i.id===editing)||{}, freq=i.frequency||(i.mode==='permitted'?'asNeeded':'interval');
@@ -101,6 +106,7 @@ app.addEventListener('toggle',e=>{const day=e.target;if(day.dataset?.logDay)logD
 app.addEventListener('change',e=>{if(e.target.name==='item')logDetail();if(e.target.name==='frequency')configureFrequency()});
 app.addEventListener('click',e=>{if(busy||!cloud)return;const b=e.target.closest('button');if(!b)return;
  if(b.id==='toggleEditor'||b.id==='closeEditor'){editor=!editor;editing=null;render();if(editor)document.querySelector('#protocolEditor')?.scrollIntoView({block:'start',behavior:'smooth'});else document.querySelector('#toggleEditor')?.focus({preventScroll:true})}
+ else if(b.id==='toggleCompleted'){completedOpen=!completedOpen;refreshDashboard();document.querySelector('#toggleCompleted')?.focus({preventScroll:true})}
  else if(b.dataset.expand){const id=b.dataset.expand;if(expandedCards.has(id))expandedCards.delete(id);else expandedCards.add(id);refreshDashboard(id)}
  else if(b.id==='recordWater'||b.id==='recordWater6'){const now=new Date().toISOString(),volumeOz=b.id==='recordWater6'?6:12;data.logs.push({id:uid(),type:'water',name:'Liquids',volumeOz,volumeMl:RecoveryTiming.glassMl*volumeOz/12,at:now,recordedAt:now});save()}
  else if(b.id==='cancelEdit'){editing=null;render()}
@@ -144,9 +150,11 @@ function refreshDashboard(focusId){
  const el=document.querySelector('#dashboard');if(!el||!data||busy)return;
  const active=document.activeElement;
  const id=focusId||(active&&active.dataset&&active.dataset.expand);
+ const completedFocused=active?.id==='toggleCompleted';
 
  el.innerHTML=dashboard();
  if(id&&el.querySelectorAll)Array.from(el.querySelectorAll('[data-expand]')).find(b=>b.dataset.expand===id)?.focus({preventScroll:true});
+ else if(completedFocused)document.querySelector('#toggleCompleted')?.focus({preventScroll:true});
  else if(active?.dataset?.log&&el.querySelectorAll)Array.from(el.querySelectorAll('[data-log]')).find(b=>b.dataset.log===active.dataset.log)?.focus({preventScroll:true});
 }
 render();setInterval(()=>refreshDashboard(),15000);
@@ -154,7 +162,7 @@ window.connectRecoveryCloud=async adapter=>{
  data=await adapter.load();cloud=adapter;syncStatus='Shared plan synced';render();
  adapter.watch(remote=>{if(busy||!cloud||editor||document.querySelector('dialog[open]'))return false;data=remote;render();return true;});
 };
-window.disconnectRecoveryCloud=()=>{cloud=null;data=null;editor=false;editing=null;recordingItem=null;correctingLog=null;expandedCards.clear();logDayState.clear();expandedLogEntries.clear();render()};
+window.disconnectRecoveryCloud=()=>{cloud=null;data=null;editor=false;editing=null;recordingItem=null;correctingLog=null;completedOpen=false;expandedCards.clear();logDayState.clear();expandedLogEntries.clear();render()};
 
 
 
