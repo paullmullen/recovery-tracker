@@ -3,6 +3,18 @@
     const p=Object.fromEntries(new Intl.DateTimeFormat('en-US',{timeZone:zone,year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(time).map(x=>[x.type,x.value]));
     return {date:p.year+'-'+p.month+'-'+p.day,minute:Number(p.hour)*60+Number(p.minute)};
   }
+  // Work in calendar days, not elapsed hours, so DST cannot shift the week.
+  function validDate(value){
+    if(typeof value!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(value))return false;
+    const ms=Date.parse(value+'T00:00:00Z');
+    return Number.isFinite(ms)&&new Date(ms).toISOString().slice(0,10)===value;
+  }
+  function recoveryWeek(plan={},now=Date.now()){
+    if(!validDate(plan.surgeryDate))return null;
+    const today=dayParts(now,plan.timeZone||'America/Chicago').date;
+    const days=(Date.parse(today+'T00:00:00Z')-Date.parse(plan.surgeryDate+'T00:00:00Z'))/86400000;
+    return days<0?null:Math.floor(days/7)+1;
+  }
   function wallTime(date,minute,zone){
     const desired=Date.parse(date+'T00:00:00Z')+minute*60000;
     let guess=desired;
@@ -46,7 +58,7 @@
     const entries=logs.filter(e=>e.type==='water'&&!e.voided&&Number.isFinite(e.volumeMl)&&e.volumeMl>0&&Number.isFinite(Date.parse(e.at))&&Date.parse(e.at)<=now&&dayParts(Date.parse(e.at),zone).date===today);
     const target=Number(plan.waterTargetMl);return {count:entries.length,ml:entries.reduce((sum,e)=>sum+e.volumeMl,0),target:Number.isFinite(target)&&target>0?target:waterTargetMl};
   }
-  const api={status,remaining,glassMl,waterToday};
+  const api={status,remaining,glassMl,waterToday,recoveryWeek,validDate};
   if(typeof module!=='undefined')module.exports=api;else root.RecoveryTiming=api;
 })(globalThis);
 
