@@ -33,3 +33,4 @@ Frequency choices: Every X hours (rolling), X times per day (calendar-day count 
 
 Water intake: the dashboard tracks an editable daily target (default 4 L) in Edit protocol. Each 12 US fl oz glass records its volume and timestamp in the shared log. Daily totals use Central time and preserve actual intake above the target. This is tracking only, not a prescribed fluid regimen.
 
+Recovery week: Set the optional surgery date in Edit protocol. The header shows week 1 on the surgery date through six days later, then advances each seven calendar days in the shared plan time zone (Central by default). The week is informational and does not automatically change activity schedules.

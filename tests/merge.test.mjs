@@ -17,3 +17,5 @@ assert.deepEqual(mergeWrite(base,proposed,base),proposed);
 const prior={...base,logs:[a]};
 assert.throws(()=>mergeWrite(prior,{...prior,logs:[{...a,itemId:'b'}]},{...prior,logs:[a,b]}),{code:'recovery/conflict'});
 console.log('Independent concurrent append, duplicate prevention and conflicting edit tests passed');
+assert.deepEqual(mergeWrite(base,{...base,surgeryDate:'2026-12-17'},{...base,logs:[a]}),{...base,surgeryDate:'2026-12-17',logs:[a]});
+assert.deepEqual(mergeWrite(base,{...base,logs:[b]},{...base,surgeryDate:'2026-12-17'}),{...base,surgeryDate:'2026-12-17',logs:[b]});
